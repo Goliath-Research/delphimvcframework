@@ -72,18 +72,19 @@ procedure {{:authentication_classname}}.OnRequest(
 begin
   // TODO: Customize which endpoints require authentication
   //
+  // The login endpoint is served by the JWT middleware before routing and
+  // never reaches this method, so it stays reachable without a token.
+  //
   // Example 1: All controllers require authentication except TPublicController
-  // AuthenticationRequired := not ControllerQualifiedClassName.Contains('TPublicController');
+  // AuthenticationRequired := not ControllerQualifiedClassName.EndsWith('.TPublicController');
   //
-  // Example 2: Only specific controllers require authentication
-  // AuthenticationRequired := ControllerQualifiedClassName.Contains('TAdminController') or
-  //                           ControllerQualifiedClassName.Contains('TSecureController');
-  //
-  // Example 3: All endpoints require authentication (strictest)
-  // AuthenticationRequired := True;
+  // Example 2: Make a single action public
+  // AuthenticationRequired := not (ControllerQualifiedClassName.EndsWith('.THomeController') and
+  //                                SameText(ActionName, 'Index'));
 
-  // Default: No authentication required (you must configure this!)
-  AuthenticationRequired := False;
+  // Default: every controller and action requires a valid token.
+  // Only relax this for endpoints that are meant to be public.
+  AuthenticationRequired := True;
 
   LogI(Format('OnRequest: %s.%s - Auth Required: %s',
     [ControllerQualifiedClassName, ActionName, BoolToStr(AuthenticationRequired, True)]));
