@@ -343,17 +343,27 @@ procedure TMVCSSEWriter.Send(const AEvent, AData: string; const AId: string);
 var
   lLines: TArray<string>;
   lLine: string;
+  lId: string;
+  lEvent: string;
 begin
   if not Connected then
     Exit;
+  // CR, LF and CRLF all end an SSE line: they must never reach the stream
+  // inside a single-line field, and data must be re-framed on every one of
+  // them, or caller text can start a new field or event.
+  lId := StringReplace(StringReplace(AId, #13, '', [rfReplaceAll]),
+    #10, '', [rfReplaceAll]);
+  lEvent := StringReplace(StringReplace(AEvent, #13, '', [rfReplaceAll]),
+    #10, '', [rfReplaceAll]);
   try
     BeginBuffer;
     try
-      if not AId.IsEmpty then
-        WriteRaw('id: ' + AId + LF);
-      if not AEvent.IsEmpty then
-        WriteRaw('event: ' + AEvent + LF);
-      lLines := AData.Split([#10]);
+      if not lId.IsEmpty then
+        WriteRaw('id: ' + lId + LF);
+      if not lEvent.IsEmpty then
+        WriteRaw('event: ' + lEvent + LF);
+      lLines := StringReplace(StringReplace(AData, #13#10, #10, [rfReplaceAll]),
+        #13, #10, [rfReplaceAll]).Split([#10]);
       for lLine in lLines do
         WriteRaw('data: ' + lLine + LF);
       WriteRaw(LF);
@@ -372,7 +382,8 @@ end;
 
 procedure TMVCSSEWriter.SendComment(const AText: string);
 begin
-  WriteRaw(': ' + AText + LF + LF);
+  WriteRaw(': ' + StringReplace(StringReplace(AText, #13, '', [rfReplaceAll]),
+    #10, '', [rfReplaceAll]) + LF + LF);
 end;
 
 { TMVCJSONLWriter }

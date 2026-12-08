@@ -172,6 +172,9 @@ var
     LItem: TSSEQueueItem;
     LDataLines: TArray<string>;
     LLine: string;
+    LId: string;
+    LEvent: string;
+    LComment: string;
   begin
     LItems := LConnection.DequeueAll;
     if Length(LItems) = 0 then
@@ -183,20 +186,32 @@ var
         case LItem.Kind of
           ssMessage:
           begin
-            if not LItem.Message.Id.IsEmpty then
+            // CR, LF and CRLF all end an SSE line: they must never reach the
+            // stream inside a single-line field, and data must be re-framed
+            // on every one of them, or caller text can start a new field/event.
+            LId := StringReplace(StringReplace(LItem.Message.Id,
+              #13, '', [rfReplaceAll]), #10, '', [rfReplaceAll]);
+            LEvent := StringReplace(StringReplace(LItem.Message.Event,
+              #13, '', [rfReplaceAll]), #10, '', [rfReplaceAll]);
+            if not LId.IsEmpty then
             begin
-              LIOHandler.Write('id: ' + LItem.Message.Id + LF, LEncoding);
-              LConnection.LastEventId := LItem.Message.Id;
+              LIOHandler.Write('id: ' + LId + LF, LEncoding);
+              LConnection.LastEventId := LId;
             end;
-            if not LItem.Message.Event.IsEmpty then
-              LIOHandler.Write('event: ' + LItem.Message.Event + LF, LEncoding);
-            LDataLines := LItem.Message.Data.Split([#10]);
+            if not LEvent.IsEmpty then
+              LIOHandler.Write('event: ' + LEvent + LF, LEncoding);
+            LDataLines := StringReplace(StringReplace(LItem.Message.Data,
+              #13#10, #10, [rfReplaceAll]), #13, #10, [rfReplaceAll]).Split([#10]);
             for LLine in LDataLines do
               LIOHandler.Write('data: ' + LLine + LF, LEncoding);
             LIOHandler.Write(LF, LEncoding);
           end;
           ssComment:
-            LIOHandler.Write(': ' + LItem.Comment + LF + LF, LEncoding);
+          begin
+            LComment := StringReplace(StringReplace(LItem.Comment,
+              #13, '', [rfReplaceAll]), #10, '', [rfReplaceAll]);
+            LIOHandler.Write(': ' + LComment + LF + LF, LEncoding);
+          end;
           ssDisconnect:
             LConnection.MarkDisconnected;
         end;
