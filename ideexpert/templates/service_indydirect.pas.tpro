@@ -175,8 +175,15 @@ begin
 
     LWSServer := BuildWebSocketServer(dotEnv.Env('dmvc.wsserver.port', 9000));
     fWSServer := LWSServer;
+{{if program_server_protocol|eq,"https"}}
+    // The WebSocket listener uses the same TaurusTLS certificate as the HTTPS server
+    LWSServer.IOHandler := TaurusTLSServerIOHandler(LWSServer, fServer);
+    LWSServer.Active := True;
+    LogI('WebSocket listening on wss://localhost:' + LWSServer.DefaultPort.ToString);
+{{else}}
     LWSServer.Active := True;
     LogI('WebSocket listening on ws://localhost:' + LWSServer.DefaultPort.ToString);
+{{endif}}
 {{endif}}
     Started := True;
   except
