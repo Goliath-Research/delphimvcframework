@@ -18,6 +18,7 @@ uses
   IdHTTPWebBrokerBridge,
 {{endif}}
 {{if program_type|eq,"https.console"}}
+  System.Classes,
   IdContext,
   IdHTTPWebBrokerBridge,
   TaurusTLS,
@@ -81,22 +82,24 @@ type
   TTLSHandler = class
     procedure OnGetSSLPassword(aSender: TObject; var aPassword: String; const aIsWrite: Boolean; var aOk: Boolean);
     procedure OnQuerySSLPort(aPort: Word; var vUseSSL: boolean);
+    function CreateTLSIOHandler(aOwner: TComponent): TTaurusTLSServerIOHandler;
     procedure ConfigureTLS(aServer: TIdHTTPWebBrokerBridge);
   end;
 
 { TTLSHandler }
 
-procedure TTLSHandler.ConfigureTLS(aServer: TIdHTTPWebBrokerBridge);
-var
-  lTaurusTLSHandler: TTaurusTLSServerIOHandler;
+function TTLSHandler.CreateTLSIOHandler(aOwner: TComponent): TTaurusTLSServerIOHandler;
 begin
-  lTaurusTLSHandler := TTaurusTLSServerIOHandler.Create(aServer);
-  lTaurusTLSHandler.SSLOptions.Mode := sslmServer;
-  lTaurusTLSHandler.DefaultCert.PublicKey := dotEnv.Env('https.cert.cacert', 'certificates\localhost.crt');
-  lTaurusTLSHandler.DefaultCert.PrivateKey := dotEnv.Env('https.cert.privkey', 'certificates\localhost.key');
-  lTaurusTLSHandler.OnGetPassword := OnGetSSLPassword;
-  lTaurusTLSHandler.OnGetPassword := OnGetSSLPassword;
-  aServer.IOHandler := lTaurusTLSHandler;
+  Result := TTaurusTLSServerIOHandler.Create(aOwner);
+  Result.SSLOptions.Mode := sslmServer;
+  Result.DefaultCert.PublicKey := dotEnv.Env('https.cert.cacert', 'certificates\localhost.crt');
+  Result.DefaultCert.PrivateKey := dotEnv.Env('https.cert.privkey', 'certificates\localhost.key');
+  Result.OnGetPassword := OnGetSSLPassword;
+end;
+
+procedure TTLSHandler.ConfigureTLS(aServer: TIdHTTPWebBrokerBridge);
+begin
+  aServer.IOHandler := CreateTLSIOHandler(aServer);
   aServer.OnQuerySSLPort := OnQuerySSLPort;
 end;
 
@@ -160,6 +163,7 @@ var
   LSSLHandler: TTLSHandler;
 {{if websocketserver_generate}}
   LWSServer: TMVCWebSocketServer;
+  LWSProtocol: String;
 {{endif}}
   LProtocol: String;
 begin
@@ -188,8 +192,15 @@ begin
 {{if websocketserver_generate}}
     LWSServer := BuildWebSocketServer(dotEnv.Env('dmvc.wsserver.port', 9000));
     try
+      LWSProtocol := 'ws';
+      if LProtocol = 'https' then
+      begin
+        // The WebSocket listener uses the same TaurusTLS certificate as the HTTPS server
+        LWSServer.IOHandler := LSSLHandler.CreateTLSIOHandler(LWSServer);
+        LWSProtocol := 'wss';
+      end;
       LWSServer.Active := True;
-      LogI('Listening on ws://localhost:' + LWSServer.DefaultPort.ToString);
+      LogI('Listening on ' + LWSProtocol + '://localhost:' + LWSServer.DefaultPort.ToString);
       LogI('Application started. Press Ctrl+C to shut down.');
       WaitForTerminationSignal;
       EnterInShutdownState;

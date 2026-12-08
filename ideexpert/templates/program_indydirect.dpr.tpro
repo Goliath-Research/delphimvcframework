@@ -128,8 +128,15 @@ begin
 {{if websocketserver_generate}}
     LWSServer := BuildWebSocketServer(dotEnv.Env('dmvc.wsserver.port', 9000));
     try
+{{if program_server_protocol|eq,"https"}}
+      // The WebSocket listener uses the same TaurusTLS certificate as the HTTPS server
+      LWSServer.IOHandler := TaurusTLSServerIOHandler(LWSServer, LServer);
+      LWSServer.Active := True;
+      LogI('Listening on wss://localhost:' + LWSServer.DefaultPort.ToString);
+{{else}}
       LWSServer.Active := True;
       LogI('Listening on ws://localhost:' + LWSServer.DefaultPort.ToString);
+{{endif}}
       LogI('Application started. Press Ctrl+C to shut down.');
       WaitForTerminationSignal;
       EnterInShutdownState;

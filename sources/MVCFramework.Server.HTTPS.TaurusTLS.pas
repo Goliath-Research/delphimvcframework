@@ -53,6 +53,8 @@ unit MVCFramework.Server.HTTPS.TaurusTLS;
 interface
 
 uses
+  System.Classes,
+  IdServerIOHandler,
   MVCFramework.Server.Intf;
 
 /// <summary>
@@ -69,10 +71,19 @@ function TaurusTLSIndyConfigurator: TMVCHTTPSConfigurator;
 /// </summary>
 function TaurusTLSWebBrokerConfigurator: TMVCHTTPSConfigurator;
 
+/// <summary>
+/// Builds a TaurusTLS server IOHandler that uses the same CertFile / KeyFile /
+/// RootCertFile / CertPassword as AServer. Assign it to the IOHandler of any
+/// additional Indy listener (e.g. TMVCWebSocketServer) so that listener is
+/// served over TLS with the HTTP server's certificate.
+/// </summary>
+function TaurusTLSServerIOHandler(AOwner: TComponent;
+  const AServer: IMVCServer): TIdServerIOHandler;
+
 implementation
 
 uses
-  System.Classes, System.SysUtils,
+  System.SysUtils,
   IdHTTPServer, IdHTTPWebBrokerBridge, IdSSLOpenSSL,
   TaurusTLS,
   MVCFramework.Commons,
@@ -117,6 +128,14 @@ begin
   LHelper := TSSLPasswordHelper.Create(Result);
   LHelper.SetPassword(ACertPassword);
   Result.OnGetPassword := LHelper.OnGetSSLPassword;
+end;
+
+function TaurusTLSServerIOHandler(AOwner: TComponent;
+  const AServer: IMVCServer): TIdServerIOHandler;
+begin
+  Result := BuildTaurusTLSHandler(AOwner,
+    AServer.CertFile, AServer.KeyFile,
+    AServer.RootCertFile, AServer.CertPassword);
 end;
 
 function TaurusTLSIndyConfigurator: TMVCHTTPSConfigurator;

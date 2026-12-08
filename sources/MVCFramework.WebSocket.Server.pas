@@ -202,6 +202,13 @@ type
     procedure ProcessFrames(AClient: TWebSocketClient);
     function GetClientCount: Integer;
   protected
+    /// <summary>
+    /// When a TLS server IOHandler (TIdServerIOHandlerSSLBase descendant) is
+    /// assigned, every accepted connection is switched to TLS before the
+    /// WebSocket handshake. Indy hands out accepted SSL sockets in PassThrough
+    /// (cleartext) mode, so without this the listener would not be encrypted.
+    /// </summary>
+    procedure DoConnect(AContext: TIdContext); override;
     procedure DoLog(const AMessage: string); virtual;
     procedure DoMessage(AClient: TWebSocketClient; const AMessage: string); virtual;
     procedure DoBinaryData(AClient: TWebSocketClient; const AData: TBytes); virtual;
@@ -279,7 +286,8 @@ implementation
 
 uses
   System.DateUtils,
-  System.Math;
+  System.Math,
+  IdSSL;
 
 { TWebSocketClient }
 
@@ -434,6 +442,13 @@ begin
   FClients := TObjectList<TWebSocketClient>.Create(True); // Owns objects
   FClientsLock := TCriticalSection.Create;
   FPeriodicMessageInterval := 0; // Disabled by default
+end;
+
+procedure TMVCWebSocketServer.DoConnect(AContext: TIdContext);
+begin
+  if AContext.Connection.IOHandler is TIdSSLIOHandlerSocketBase then
+    TIdSSLIOHandlerSocketBase(AContext.Connection.IOHandler).PassThrough := False;
+  inherited;
 end;
 
 destructor TMVCWebSocketServer.Destroy;
