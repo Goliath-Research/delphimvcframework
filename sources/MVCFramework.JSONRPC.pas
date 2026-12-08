@@ -507,6 +507,66 @@ const
 var
   GProxyGeneratorsRegister: TDictionary<string, TJSONRPCProxyGeneratorClass>;
 
+function IsMediaTypeTokenChar(const C: Char): Boolean;
+begin
+  case C of
+    'a' .. 'z', 'A' .. 'Z', '0' .. '9',
+    '!', '#', '$', '%', '&', '''', '*', '+', '-', '.', '^', '_', '`', '|', '~':
+      Result := True;
+  else
+    Result := False;
+  end;
+end;
+
+{ Accepts only "type/subtype" optionally followed by "; name=value" parameters,
+  where every part is an RFC 7230 token. The value ends up verbatim in the
+  response Content-Type header, so nothing outside this set may pass. }
+function IsSafeMediaType(const Value: string): Boolean;
+var
+  I, lLen, lSlashCount: Integer;
+  lInParams, lSawSubtype: Boolean;
+  C: Char;
+begin
+  Result := False;
+  lLen := Length(Value);
+  if (lLen = 0) or (lLen > 255) then
+    Exit;
+  if not IsMediaTypeTokenChar(Value[1]) then
+    Exit;
+  lSlashCount := 0;
+  lInParams := False;
+  lSawSubtype := False;
+  for I := 1 to lLen do
+  begin
+    C := Value[I];
+    if IsMediaTypeTokenChar(C) then
+    begin
+      if (not lInParams) and (lSlashCount = 1) then
+        lSawSubtype := True;
+      Continue;
+    end;
+    if (C = '/') and (not lInParams) then
+    begin
+      Inc(lSlashCount);
+      if lSlashCount > 1 then
+        Exit;
+      Continue;
+    end;
+    if (C = ';') or (C = '=') or (C = ' ') then
+    begin
+      if not lInParams then
+      begin
+        if (C <> ';') and (C <> ' ') then
+          Exit;
+        lInParams := True;
+      end;
+      Continue;
+    end;
+    Exit;
+  end;
+  Result := (lSlashCount = 1) and lSawSubtype;
+end;
+
 function IsReservedMethodName(const MethodName: string): Boolean;
 var
   lMethod: string;
@@ -1450,6 +1510,10 @@ begin
   if Context.Request.QueryStringParamExists('content-type') then
   begin
     lContentType := Context.Request.Params['content-type'];
+    if not IsSafeMediaType(lContentType) then
+    begin
+      raise EMVCException.Create(HTTP_STATUS.BadRequest, 'Invalid "content-type" parameter');
+    end;
   end
   else
   begin
