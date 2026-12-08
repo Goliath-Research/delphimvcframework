@@ -109,7 +109,8 @@ uses
   MVCFramework.WebBroker.Request in '..\..\..\sources\MVCFramework.WebBroker.Request.pas',
   MVCFramework.WebBroker.Response in '..\..\..\sources\MVCFramework.WebBroker.Response.pas',
   ServerAbstractionTestU in 'ServerAbstractionTestU.pas',
-  IndyDirectSingleFlushTestU in 'IndyDirectSingleFlushTestU.pas';
+  IndyDirectSingleFlushTestU in 'IndyDirectSingleFlushTestU.pas',
+  JSONRPCProxyHeaderInjectionTestsU in 'JSONRPCProxyHeaderInjectionTestsU.pas' {ProxyHeaderWebModule: TWebModule};
 
 {$R *.RES}
 

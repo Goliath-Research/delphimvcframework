@@ -220,6 +220,10 @@
         <DCCReference Include="..\..\..\sources\MVCFramework.Serializer.Commons.pas"/>
         <DCCReference Include="..\..\..\sources\MVCFramework.Patches.pas"/>
         <DCCReference Include="JSONRPCTestsU.pas"/>
+        <DCCReference Include="JSONRPCProxyHeaderInjectionTestsU.pas">
+            <Form>ProxyHeaderWebModule</Form>
+            <DesignClass>TWebModule</DesignClass>
+        </DCCReference>
         <DCCReference Include="..\..\..\sources\MVCFramework.JSONRPC.pas"/>
         <DCCReference Include="..\..\..\samples\commons\RandomUtilsU.pas"/>
         <DCCReference Include="..\..\..\sources\MVCFramework.Serializer.JsonDataObjects.pas"/>
